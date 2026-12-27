@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajedrez · Alumno</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  #app{position:relative;width:100vw;height:100vh;overflow:hidden}
+  #chessFrame{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+
+  /* Banner flotante (abajo-derecha) */
+  #bannerWrap{position:fixed;bottom:20px;right:20px;z-index:9999;
+    display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+  #bannerToggle{width:52px;height:52px;border-radius:50%;border:0;cursor:pointer;
+    background:linear-gradient(135deg,#5b7cfa,#8a5bfa);color:#fff;font-size:1.4rem;
+    font-weight:800;box-shadow:0 8px 24px rgba(91,124,250,.55);
+    display:flex;align-items:center;justify-content:center;transition:.2s}
+  #bannerToggle:hover{filter:brightness(1.15);transform:scale(1.08)}
+  #banner{display:flex;flex-direction:column;gap:8px;background:rgba(0,0,0,.78);
+    padding:10px;border-radius:14px;backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 30px rgba(0,0,0,.5);
+    transition:opacity .2s,transform .2s;transform-origin:bottom right}
+  #banner.hidden{opacity:0;pointer-events:none;transform:scale(.85) translateY(8px)}
+  #banner button{padding:11px 18px;border:0;border-radius:9px;font-weight:700;
+    font-size:.9rem;cursor:pointer;transition:.2s;color:#fff;white-space:nowrap;
+    display:flex;align-items:center;gap:8px;justify-content:flex-start}
+  #banner button:hover{filter:brightness(1.15)}
+  #btnExamen{background:linear-gradient(135deg,#f59e0b,#b45309)}
+  #btnRetar{background:linear-gradient(135deg,#5b7cfa,#8a5bfa)}
+
+  /* Badge de conexión (arriba-izquierda) */
+  #connBadge{position:fixed;top:15px;left:15px;z-index:9999;
+    padding:8px 14px;border-radius:20px;background:rgba(0,0,0,.75);color:#4ade80;
+    font-weight:700;font-size:.82rem;font-family:system-ui,sans-serif;
+    display:flex;align-items:center;gap:8px;backdrop-filter:blur(6px);
+    border:1px solid rgba(74,222,128,.35);box-shadow:0 4px 16px rgba(0,0,0,.4);
+    transition:opacity .3s}
+  #connBadge .dot{width:9px;height:9px;border-radius:50%;background:#4ade80;
+    box-shadow:0 0 8px #4ade80;animation:pulse 2s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  #connBadge.offline{color:#ff7a8a;border-color:rgba(255,122,138,.35)}
+  #connBadge.offline .dot{background:#ff7a8a;box-shadow:0 0 8px #ff7a8a;animation:none}
+  #connBadge .user{color:#fff;font-weight:600;max-width:140px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  #connToggle{padding:5px 11px;border-radius:7px;font-size:.72rem;font-weight:700;
+    cursor:pointer;transition:.2s;margin-left:4px;font-family:inherit}
+  #connBadge:not(.offline) #connToggle{background:rgba(255,91,110,.25);color:#ff9aa5;
+    border:1px solid rgba(255,91,110,.4)}
+  #connBadge:not(.offline) #connToggle:hover{background:rgba(255,91,110,.4);color:#fff}
+  #connBadge.offline #connToggle{background:rgba(74,222,128,.25);color:#4ade80;
+    border:1px solid rgba(74,222,128,.4)}
+  #connBadge.offline #connToggle:hover{background:rgba(74,222,128,.4);color:#fff}
+
+  /* Botones extra maestro (arriba-derecha) */
+  .teacher-extra{position:fixed;top:15px;right:15px;z-index:9998;
+    display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .teacher-extra button{padding:8px 14px;border:0;border-radius:9px;font-size:.8rem;
+    font-weight:700;cursor:pointer;transition:.2s;display:inline-flex;
+    align-items:center;gap:6px;background:linear-gradient(135deg,#5b7cfa,#8a5bfa);color:#fff}
+  .teacher-extra button:hover{filter:brightness(1.15)}
+
+  /* Modales */
+  .modal-overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;
+    background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;
+    z-index:10000}
+  .modal-overlay.active{display:flex}
+  .modal{background:#171c2e;border:1px solid #2a3350;border-radius:16px;
+    padding:24px;width:min(520px,92%);color:#e8ecf6;max-height:85vh;overflow-y:auto}
+  .modal h2{margin-bottom:16px;font-size:1.2rem}
+  .modal .close{float:right;background:transparent;border:0;color:#fff;
+    font-size:1.5rem;cursor:pointer;line-height:1}
+  .modal .option{display:block;width:100%;padding:12px;margin:6px 0;background:#0e1220;
+    border:1px solid #2a3350;border-radius:8px;color:#e8ecf6;text-align:left;
+    cursor:pointer;font-size:.9rem}
+  .modal .option:hover{background:#1e253d}
+  .modal .option.correct{border-color:#4ade80;background:rgba(74,222,128,.15)}
+  .modal .option.wrong{border-color:#ff7a8a;background:rgba(255,122,138,.15)}
+  .modal .resultado{margin-top:16px;font-weight:700;font-size:1rem}
+  .modal .vacio{text-align:center;color:#7d8bb0;font-style:italic;padding:20px}
+
+  .companero{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:6px 0;
+    border-radius:10px;background:#0e1220;border:1px solid #2a3350}
+  .companero .avatar{width:32px;height:32px;border-radius:50%;display:grid;
+    place-items:center;font-weight:700;font-size:.8rem;
+    background:linear-gradient(135deg,#5b7cfa,#8a5bfa);color:#fff;flex-shrink:0}
+  .companero .nombre{font-weight:600}
+  .companero .retar-btn{margin-left:auto;padding:6px 12px;border:0;border-radius:6px;
+    background:#5b7cfa;color:#fff;font-weight:700;font-size:.78rem;cursor:pointer}
+  .companero .retar-btn:hover{filter:brightness(1.15)}
+
+  /* Chat */
+  #chatToggle{position:fixed;bottom:20px;left:20px;z-index:9999;
+    width:52px;height:52px;border-radius:50%;border:0;cursor:pointer;
+    background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;
+    font-size:1.5rem;font-weight:800;box-shadow:0 8px 24px rgba(34,197,94,.55);
+    display:flex;align-items:center;justify-content:center;transition:.2s}
+  #chatToggle:hover{filter:brightness(1.15);transform:scale(1.08)}
+  #chatToggle.has-new::after{content:'';position:absolute;top:4px;right:4px;
+    width:14px;height:14px;background:#ff5b6e;border-radius:50%;
+    border:2px solid #0e1220;animation:chatPulse 1.2s infinite}
+  @keyframes chatPulse{50%{opacity:.5}}
+
+  #chatPanel{position:fixed;bottom:85px;left:20px;z-index:9999;
+    width:340px;max-width:calc(100vw - 40px);height:450px;max-height:calc(100vh - 120px);
+    background:#171c2e;border:1px solid #2a3350;border-radius:16px;
+    box-shadow:0 10px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;
+    overflow:hidden;font-family:system-ui,sans-serif;color:#e8ecf6;
+    transition:opacity .2s,transform .2s;transform-origin:bottom left}
+  #chatPanel.hidden{opacity:0;pointer-events:none;transform:scale(.9) translateY(10px)}
+  .chat-header{padding:12px 16px;background:linear-gradient(135deg,#22c55e,#15803d);
+    display:flex;justify-content:space-between;align-items:center;
+    font-weight:800;font-size:.95rem}
+  .chat-header .close{background:transparent;border:0;color:#fff;font-size:1.3rem;
+    cursor:pointer;line-height:1;padding:0 4px}
+  .chat-header .close:hover{opacity:.7}
+  #chatMessages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;
+    gap:10px;background:#0e1220}
+  .chat-msg{background:#1e253d;border-radius:10px;padding:8px 12px;max-width:85%;
+    align-self:flex-start;border-left:3px solid #5b7cfa;font-size:.85rem;word-wrap:break-word}
+  .chat-msg.mine{align-self:flex-end;background:#2a3350;border-left:0;
+    border-right:3px solid #4ade80}
+  .chat-msg.teacher{border-left-color:#f5c542;background:rgba(245,197,66,.1)}
+  .chat-msg-header{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px;
+    font-size:.72rem;color:#8fd0ff;font-weight:700}
+  .chat-msg-text{color:#e8ecf6;line-height:1.35}
+  .chat-msg-time{font-size:.65rem;color:#7d8bb0;margin-top:3px;text-align:right;
+    font-family:ui-monospace,monospace}
+  .chat-empty{text-align:center;color:#7d8bb0;font-style:italic;padding:20px;font-size:.85rem}
+  .chat-input-wrap{display:flex;gap:6px;padding:10px;background:#171c2e;
+    border-top:1px solid #2a3350}
+  #chatInput{flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3350;
+    background:#0e1220;color:#fff;font-size:.85rem;outline:none;font-family:inherit}
+  #chatInput:focus{border-color:#22c55e}
+  #chatInput:disabled{opacity:.4;cursor:not-allowed}
+  #chatSend{padding:10px 16px;border:0;border-radius:8px;
+    background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:800;
+    font-size:.85rem;cursor:pointer;transition:.2s}
+  #chatSend:hover:not(:disabled){filter:brightness(1.15)}
+  #chatSend:disabled{background:rgba(255,255,255,.1);color:#7d8bb0;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div id="app">
+  <iframe id="chessFrame"
+    src="https://elmerantonio.github.io/ajedrez-aula/aprende.html"
+    title="Movimiento de las piezas de ajedrez"
+    loading="lazy" allowfullscreen></iframe>
+
+  <div id="connBadge" class="offline">
+    <span class="dot"></span>
+    <span id="connText">Sin conexión</span>
+    <span class="user" id="connUser"></span>
+    <button id="connToggle" type="button" title="Cambiar estado">Conectar</button>
+  </div>
+
+  <div class="teacher-extra" id="teacherExtra" hidden>
+    <button onclick="window.location.href='maestro.html'">📋 Ir al panel</button>
+  </div>
+
+  <div id="bannerWrap">
+    <div id="banner" class="hidden">
+      <button id="btnExamen" type="button">📝 Examen</button>
+      <button id="btnRetar" type="button">⚔️ Retar a compañeros</button>
+    </div>
+    <button id="bannerToggle" type="button" title="Mostrar/ocultar opciones">☰</button>
+  </div>
+
+  <button id="chatToggle" type="button" title="Abrir chat">💬</button>
+  <div id="chatPanel" class="hidden">
+    <div class="chat-header">
+      <span>💬 Chat de clase</span>
+      <button class="close" id="chatClose" type="button">✕</button>
+    </div>
+    <div id="chatMessages"></div>
+    <div class="chat-input-wrap">
+      <input id="chatInput" type="text" placeholder="Escribe un mensaje..." maxlength="300">
+      <button id="chatSend" type="button">Enviar</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalExamen" class="modal-overlay">
+  <div class="modal">
+    <button class="close" onclick="cerrarModal('modalExamen')">✕</button>
+    <h2>📝 Examen de Ajedrez</h2>
+    <div id="examenContenido"></div>
+    <div id="examenResultado" class="resultado"></div>
+  </div>
+</div>
+
+<div id="modalRetos" class="modal-overlay">
+  <div class="modal">
+    <button class="close" onclick="cerrarModal('modalRetos')">✕</button>
+    <h2>⚔️ Retar a un compañero conectado</h2>
+    <div id="listaCompañeros"></div>
+  </div>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const USERS_KEY      = 'demo_users_v1';
+const CONNECTED_KEY  = 'demo_connected_v1';
+const EXERCISES_KEY  = 'demo_exercises_v1';
+const SESSION_KEY    = 'demo_session_v1';
+const CHALLENGES_KEY = 'demo_challenges_v1';
+const CONN_STATE_KEY = 'demo_conn_state_';
+const CHAT_KEY       = 'demo_chat_v1';
+
+const VIP_MAESTRO_USER = 'miguel valencia';
+const HEARTBEAT_MS     = 2000;
+const STALE_MS         = 15000;
+const CHAT_MAX         = 100;
+
+/* ================= UTILIDADES ================= */
+const $ = s => document.querySelector(s);
+const read = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const readArr = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function cerrarModal(id){ document.getElementById(id).classList.remove('active'); }
+
+/* ================= USUARIO ================= */
+function getUsuarioActual(){ return sessionStorage.getItem(SESSION_KEY) || null; }
+
+let manualDisconnected = false;
+let presenceHeartbeat = null;
+
+/* ================= PRESENCIA ================= */
+function updatePresence(){
+  if (manualDisconnected) return;
+  const user = getUsuarioActual();
+  if (!user) return;
+  const now = Date.now();
+  const c = read(CONNECTED_KEY); c[user] = now; write(CONNECTED_KEY, c);
+  if (user !== VIP_MAESTRO_USER){
+    const ex = read(EXERCISES_KEY); ex[user] = now; write(EXERCISES_KEY, ex);
+  }
+  updateConnBadge(true, user);
+}
+function removePresence(){
+  const user = getUsuarioActual();
+  if (!user) return;
+  const c = read(CONNECTED_KEY); delete c[user]; write(CONNECTED_KEY, c);
+  const ex = read(EXERCISES_KEY); delete ex[user]; write(EXERCISES_KEY, ex);
+}
+function startPresence(){
+  stopPresence();
+  updatePresence();
+  presenceHeartbeat = setInterval(updatePresence, HEARTBEAT_MS);
+}
+function stopPresence(){
+  if (presenceHeartbeat){ clearInterval(presenceHeartbeat); presenceHeartbeat = null; }
+}
+
+/* ================= TOGGLE CONEXIÓN ================= */
+function toggleConnection(){
+  const user = getUsuarioActual();
+  if (!user) return;
+  manualDisconnected = !manualDisconnected;
+  if (manualDisconnected){
+    stopPresence();
+    removePresence();
+    updateConnBadge(false, user);
+    localStorage.setItem(CONN_STATE_KEY + user, 'off');
+  } else {
+    localStorage.setItem(CONN_STATE_KEY + user, 'on');
+    updateConnBadge(true, user);
+    startPresence();
+  }
+  updateToggleButton();
+  updateChatInputState();
+}
+function updateToggleButton(){
+  const btn = $('#connToggle');
+  if (!btn) return;
+  btn.textContent = manualDisconnected ? 'Conectar' : 'Desconectar';
+  btn.title = manualDisconnected ? 'Pulsa para conectarte' : 'Pulsa para desconectarte';
+}
+function updateConnBadge(online, user){
+  const badge = $('#connBadge');
+  const txt = $('#connText');
+  const usr = $('#connUser');
+  if (!badge) return;
+  if (online){
+    badge.classList.remove('offline');
+    txt.textContent = 'Conectado';
+    usr.textContent = user ? `· ${user}` : '';
+  } else {
+    badge.classList.add('offline');
+    txt.textContent = 'Sin conexión';
+    usr.textContent = user ? `· ${user}` : '';
+  }
+}
+
+/* ================= BANNER ================= */
+$('#bannerToggle').onclick = () => {
+  const banner = $('#banner');
+  banner.classList.toggle('hidden');
+  $('#bannerToggle').textContent = banner.classList.contains('hidden') ? '☰' : '✕';
+};
+
+/* ================= EXAMEN ================= */
+const preguntas = [
+  { q: '¿Cuántas casillas tiene un tablero de ajedrez?', opciones: ['56','64','72','80'], correcta: '64' },
+  { q: '¿Qué pieza se mueve en forma de "L"?', opciones: ['Torre','Alfil','Caballo','Reina'], correcta: 'Caballo' },
+  { q: '¿Cuál es la pieza más valiosa?', opciones: ['Torre','Alfil','Reina','Rey'], correcta: 'Reina' },
+  { q: '¿Cuántos peones tiene cada jugador al inicio?', opciones: ['6','7','8','9'], correcta: '8' },
+  { q: '¿Qué significa "enroque"?', opciones: ['Mover el rey dos casillas','Mover la reina','Comer un peón','Promocionar un peón'], correcta: 'Mover el rey dos casillas' }
+];
+let indiceActual = 0, aciertos = 0;
+
+function iniciarExamen(){ indiceActual = 0; aciertos = 0; $('#examenResultado').textContent=''; mostrarPregunta(); }
+function mostrarPregunta(){
+  const cont = $('#examenContenido');
+  if (indiceActual >= preguntas.length){
+    cont.innerHTML = '';
+    $('#examenResultado').textContent = `✅ Examen terminado: ${aciertos}/${preguntas.length} respuestas correctas.`;
+    return;
+  }
+  const p = preguntas[indiceActual];
+  cont.innerHTML = `<p style="margin-bottom:12px;font-weight:600">${esc(p.q)}</p>`;
+  p.opciones.forEach(op => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = op;
+    btn.onclick = () => {
+      if (op === p.correcta){ btn.classList.add('correct'); aciertos++; }
+      else {
+        btn.classList.add('wrong');
+        Array.from(cont.querySelectorAll('.option')).forEach(b => {
+          if (b.textContent === p.correcta) b.classList.add('correct');
+        });
+      }
+      Array.from(cont.querySelectorAll('.option')).forEach(b => b.disabled = true);
+      setTimeout(() => { indiceActual++; mostrarPregunta(); }, 700);
+    };
+    cont.appendChild(btn);
+  });
+}
+$('#btnExamen').onclick = () => {
+  iniciarExamen();
+  $('#modalExamen').classList.add('active');
+  $('#banner').classList.add('hidden');
+  $('#bannerToggle').textContent = '☰';
+};
+
+/* ================= RETAR ================= */
+function cargarCompañeros(){
+  const cont = $('#listaCompañeros');
+  const yo = getUsuarioActual();
+  const conectados = read(CONNECTED_KEY);
+  const ahora = Date.now();
+  const compañeros = Object.entries(conectados)
+    .filter(([u, ts]) => u !== yo && u !== VIP_MAESTRO_USER && (ahora - ts) <= STALE_MS)
+    .map(([u]) => u);
+  if (!compañeros.length){
+    cont.innerHTML = '<div class="vacio">No hay compañeros conectados ahora mismo.</div>';
+    return;
+  }
+  cont.innerHTML = '';
+  compañeros.forEach(u => {
+    const div = document.createElement('div');
+    div.className = 'companero';
+    div.innerHTML = `<span class="avatar">${esc(u[0].toUpperCase())}</span>
+      <span class="nombre">🎓 ${esc(u)}</span>
+      <button class="retar-btn">⚔️ Retar</button>`;
+    div.querySelector('.retar-btn').onclick = () => enviarReto(u);
+    cont.appendChild(div);
+  });
+}
+function enviarReto(destino){
+  const yo = getUsuarioActual();
+  if (!yo) return alert('No has iniciado sesión.');
+  let retos = readArr(CHALLENGES_KEY);
+  if (!Array.isArray(retos)) retos = [];
+  retos.push({ from: yo, to: destino, timestamp: Date.now(), status: 'pending' });
+  write(CHALLENGES_KEY, retos);
+  alert(`⚔️ Reto enviado a ${destino}. ¡Espera su respuesta!`);
+  cerrarModal('modalRetos');
+}
+$('#btnRetar').onclick = () => {
+  cargarCompañeros();
+  $('#modalRetos').classList.add('active');
+  $('#banner').classList.add('hidden');
+  $('#bannerToggle').textContent = '☰';
+};
+
+/* ================= RETOS RECIBIDOS ================= */
+window.addEventListener('storage', e => {
+  if (e.key !== CHALLENGES_KEY) return;
+  const yo = getUsuarioActual();
+  if (!yo) return;
+  let retos;
+  try { retos = JSON.parse(e.newValue) || []; } catch { return; }
+  if (!Array.isArray(retos)) return;
+  const nuevos = retos.filter(r => r.to === yo && r.status === 'pending');
+  if (nuevos.length > 0){
+    const from = nuevos[0].from;
+    if (confirm(`⚔️ ¡${from} te ha retado a una partida de ajedrez! ¿Aceptas?`)){
+      alert(`✅ Reto aceptado. ¡Que gane el mejor!`);
+    }
+  }
+});
+
+/* ================= CHAT ================= */
+let lastChatCount = 0;
+
+function getChatMessages(){
+  try { return JSON.parse(localStorage.getItem(CHAT_KEY)) || []; } catch { return []; }
+}
+function saveChatMessages(msgs){
+  if (msgs.length > CHAT_MAX) msgs = msgs.slice(-CHAT_MAX);
+  localStorage.setItem(CHAT_KEY, JSON.stringify(msgs));
+}
+
+function renderChat(){
+  const msgs = getChatMessages();
+  const cont = $('#chatMessages');
+  const user = getUsuarioActual();
+  cont.innerHTML = '';
+  if (!msgs.length){
+    cont.innerHTML = '<div class="chat-empty">No hay mensajes aún. ¡Sé el primero!</div>';
+    return;
+  }
+  msgs.forEach(m => {
+    const div = document.createElement('div');
+    const isMine = m.from === user;
+    const isTeacher = m.from === VIP_MAESTRO_USER;
+    div.className = 'chat-msg' + (isMine ? ' mine' : '') + (isTeacher ? ' teacher' : '');
+    const d = new Date(m.ts);
+    div.innerHTML = `
+      <div class="chat-msg-header"><span>${isTeacher ? '👨‍🏫' : '🎓'} ${esc(m.from)}</span></div>
+      <div class="chat-msg-text">${esc(m.text)}</div>
+      <div class="chat-msg-time">${d.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</div>
+    `;
+    cont.appendChild(div);
+  });
+  cont.scrollTop = cont.scrollHeight;
+  if (!$('#chatPanel').classList.contains('hidden')){
+    lastChatCount = msgs.length;
+    $('#chatToggle').classList.remove('has-new');
+  }
+}
+
+function updateChatInputState(){
+  const input = $('#chatInput');
+  const send = $('#chatSend');
+  if (!input || !send) return;
+  const user = getUsuarioActual();
+  const conectado = user && !manualDisconnected;
+  input.disabled = !conectado;
+  send.disabled = !conectado;
+  input.placeholder = conectado ? 'Escribe un mensaje...' : 'Conéctate para chatear';
+}
+
+function sendChatMessage(){
+  const user = getUsuarioActual();
+  if (!user) return;
+  if (manualDisconnected){
+    alert('⚠️ Estás desconectado. Pulsa "Conectar" primero.');
+    return;
+  }
+  const input = $('#chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  const msgs = getChatMessages();
+  msgs.push({ from: user, text: text, ts: Date.now() });
+  saveChatMessages(msgs);
+  input.value = '';
+  renderChat();
+  input.focus();
+}
+
+$('#chatToggle').onclick = () => {
+  const panel = $('#chatPanel');
+  panel.classList.toggle('hidden');
+  if (!panel.classList.contains('hidden')){
+    renderChat();
+    updateChatInputState();
+    $('#chatInput').focus();
+  }
+};
+$('#chatClose').onclick = () => $('#chatPanel').classList.add('hidden');
+$('#chatSend').onclick = sendChatMessage;
+$('#chatInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChatMessage(); }
+});
+
+function checkNewChatMessages(){
+  const msgs = getChatMessages();
+  if (msgs.length > lastChatCount){
+    const panel = $('#chatPanel');
+    const last = msgs[msgs.length - 1];
+    const user = getUsuarioActual();
+    if (panel.classList.contains('hidden') && last.from !== user){
+      $('#chatToggle').classList.add('has-new');
+    }
+    if (!panel.classList.contains('hidden')) renderChat();
+    lastChatCount = msgs.length;
+  }
+}
+setInterval(checkNewChatMessages, 1500);
+
+window.addEventListener('storage', e => {
+  if (e.key === CHAT_KEY){
+    if (!$('#chatPanel').classList.contains('hidden')) renderChat();
+    else checkNewChatMessages();
+  }
+});
+
+/* ================= CERRAR MODALES ================= */
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+});
+
+/* ================= INICIO ================= */
+(function init(){
+  const user = getUsuarioActual();
+
+  /* Si no hay sesión → volver a index.html */
+  if (!user){
+    window.location.href = 'index.html';
+    return;
+  }
+
+  /* Si es maestro → redirigir a maestro.html */
+  if (user === VIP_MAESTRO_USER){
+    window.location.href = 'maestro.html';
+    return;
+  }
+
+  lastChatCount = getChatMessages().length;
+
+  const savedState = localStorage.getItem(CONN_STATE_KEY + user);
+  if (savedState === 'off'){
+    manualDisconnected = true;
+    updateConnBadge(false, user);
+    updateToggleButton();
+  } else {
+    manualDisconnected = false;
+    updateConnBadge(true, user);
+    updateToggleButton();
+    startPresence();
+  }
+
+  $('#connToggle').onclick = toggleConnection;
+  updateChatInputState();
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && getUsuarioActual() && !manualDisconnected) updatePresence();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    stopPresence();
+    removePresence();
+  });
+})();
+</script>
+</body>
+</html>
